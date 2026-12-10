@@ -42,7 +42,7 @@ $classesDir = Join-Path $outDir "classes"
 $jarPath = Join-Path $outDir "pulsing-highlights.jar"
 $distDir = Join-Path $outDir "dist"
 $pluginDir = Join-Path $distDir "pulsing-highlights"
-$zipPath = Join-Path $outDir "pulsing-highlights-0.2.1.zip"
+$zipPath = Join-Path $outDir "pulsing-highlights-0.3.0.zip"
 
 if (Test-Path $outDir) {
     Remove-Item $outDir -Recurse -Force

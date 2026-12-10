@@ -6,15 +6,19 @@ import com.intellij.util.ui.FormBuilder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JSlider;
 import javax.swing.JSpinner;
+import javax.swing.JTextArea;
 import javax.swing.SpinnerNumberModel;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.util.Objects;
 
 /**
  * Settings | Editor | Error Pulse.
@@ -35,6 +39,11 @@ public final class PulsingConfigurable implements SearchableConfigurable {
 
     private JSlider alphaSlider;
     private JSpinner periodSpinner;
+    private ShortcutField nextErrorShortcutField;
+    private ShortcutField nextWarningShortcutField;
+    private JTextArea ignoredProblemsArea;
+    private JButton clearIgnoredButton;
+    private boolean clearIgnored;
     private JPanel panel;
 
     @Override
@@ -65,6 +74,21 @@ public final class PulsingConfigurable implements SearchableConfigurable {
         alphaSlider.setMajorTickSpacing(53);
         alphaSlider.setPaintTicks(true);
         periodSpinner = new JSpinner(new SpinnerNumberModel(1400, 300, 6000, 100));
+        nextErrorShortcutField = new ShortcutField();
+        nextWarningShortcutField = new ShortcutField();
+
+        ignoredProblemsArea = new JTextArea(4, 40);
+        ignoredProblemsArea.setEditable(false);
+        ignoredProblemsArea.setLineWrap(true);
+        ignoredProblemsArea.setWrapStyleWord(true);
+        JScrollPane ignoredProblemsScroll = new JScrollPane(ignoredProblemsArea);
+
+        clearIgnoredButton = new JButton("Clear ignored problems");
+        clearIgnoredButton.addActionListener(event -> {
+            ignoredProblemsArea.setText("(none)");
+            clearIgnored = true;
+            clearIgnoredButton.setEnabled(false);
+        });
 
         JLabel alphaHint = new JLabel("(0 = invisible, 255 = opaque)");
 
@@ -82,6 +106,14 @@ public final class PulsingConfigurable implements SearchableConfigurable {
                 .addLabeledComponent("Maximum opacity:", alphaSlider)
                 .addComponent(alphaHint)
                 .addLabeledComponent("Pulse period, ms:", periodSpinner)
+                .addSeparator()
+                .addLabeledComponent("Next error:", nextErrorShortcutField)
+                .addLabeledComponent("Next warning:", nextWarningShortcutField)
+                .addComponent(new JLabel("Click a field and press a key combination; Esc clears it."))
+                .addSeparator()
+                .addComponent(new JLabel("Ignored problems (Alt+Enter on a problem to add it):"))
+                .addComponent(ignoredProblemsScroll)
+                .addComponent(clearIgnoredButton)
                 .addComponentFillVertically(new JPanel(new BorderLayout()), 0)
                 .getPanel();
 
@@ -122,8 +154,53 @@ public final class PulsingConfigurable implements SearchableConfigurable {
         if (alphaSlider.getValue() != state.maxAlpha) {
             return true;
         }
+        if (shortcutChanged(nextErrorShortcutField, state.nextErrorShortcut)
+                || shortcutChanged(nextWarningShortcutField, state.nextWarningShortcut)) {
+            return true;
+        }
+        if (clearIgnored && state.ignoredProblems != null && state.ignoredProblems.length > 0) {
+            return true;
+        }
 
         return ((Number) periodSpinner.getValue()).intValue() != state.periodMs;
+    }
+
+    private static String formatIgnored(String[] ignored) {
+        if (ignored == null || ignored.length == 0) {
+            return "(none)";
+        }
+
+        StringBuilder text = new StringBuilder();
+        for (String entry : ignored) {
+            if (entry == null || entry.isBlank()) {
+                continue;
+            }
+            if (text.length() > 0) {
+                text.append('\n');
+            }
+            text.append(formatIgnoredEntry(entry));
+        }
+        return text.length() == 0 ? "(none)" : text.toString();
+    }
+
+    private static String formatIgnoredEntry(String entry) {
+        String[] parts = entry.split("\\|", 3);
+        if (parts.length < 3) {
+            return entry;
+        }
+
+        String severity = switch (parts[0]) {
+            case "ERROR" -> "Error";
+            case "WARNING" -> "Warning";
+            case "WEAK_WARNING" -> "Weak warning";
+            default -> parts[0];
+        };
+        String tool = parts[1].isBlank() ? "" : " [" + parts[1] + "]";
+        return severity + tool + ": " + parts[2];
+    }
+
+    private static boolean shortcutChanged(ShortcutField field, String stored) {
+        return !Objects.equals(field.getKeyStroke(), PulsingSettings.parseShortcut(stored));
     }
 
     private static boolean colorChanged(ColorPanel panel, int stateRgb) {
@@ -149,6 +226,14 @@ public final class PulsingConfigurable implements SearchableConfigurable {
 
         state.maxAlpha = alphaSlider.getValue();
         state.periodMs = ((Number) periodSpinner.getValue()).intValue();
+
+        state.nextErrorShortcut = PulsingSettings.shortcutToString(nextErrorShortcutField.getKeyStroke());
+        state.nextWarningShortcut = PulsingSettings.shortcutToString(nextWarningShortcutField.getKeyStroke());
+
+        if (clearIgnored) {
+            state.clearIgnored();
+            clearIgnored = false;
+        }
 
         PulsingService.getInstance().refreshAll();
     }
@@ -176,6 +261,14 @@ public final class PulsingConfigurable implements SearchableConfigurable {
 
         alphaSlider.setValue(state.maxAlpha);
         periodSpinner.setValue(state.periodMs);
+
+        nextErrorShortcutField.setKeyStroke(PulsingSettings.parseShortcut(state.nextErrorShortcut));
+        nextWarningShortcutField.setKeyStroke(PulsingSettings.parseShortcut(state.nextWarningShortcut));
+
+        clearIgnored = false;
+        ignoredProblemsArea.setText(formatIgnored(state.ignoredProblems));
+        ignoredProblemsArea.setCaretPosition(0);
+        clearIgnoredButton.setEnabled(state.ignoredProblems != null && state.ignoredProblems.length > 0);
     }
 
     @Override
@@ -192,6 +285,11 @@ public final class PulsingConfigurable implements SearchableConfigurable {
         weakWarningColorPanel = null;
         alphaSlider = null;
         periodSpinner = null;
+        nextErrorShortcutField = null;
+        nextWarningShortcutField = null;
+        ignoredProblemsArea = null;
+        clearIgnoredButton = null;
+        clearIgnored = false;
         panel = null;
     }
 }
