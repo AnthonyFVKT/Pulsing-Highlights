@@ -4,6 +4,7 @@ import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.EditorKind;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -41,10 +42,23 @@ public final class PulsingService implements Disposable {
         }
     }
 
+    /** The pulse attached to the given editor, or {@code null} if this editor is not tracked. */
+    @Nullable
+    public EditorPulse getPulse(Editor editor) {
+        return pulses.get(editor);
+    }
+
     /** Applies a settings change to already running editors. */
     public void refreshAll() {
         for (EditorPulse pulse : pulses.values()) {
             pulse.reloadStyle();
+        }
+    }
+
+    /** Re-reads problems in all editors without restarting their animation. */
+    public void refreshProblems() {
+        for (EditorPulse pulse : pulses.values()) {
+            pulse.refreshProblems();
         }
     }
 

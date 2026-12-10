@@ -1,19 +1,26 @@
 <idea-plugin>
     <id>dev.anton.pulsing</id>
     <name>Pulsing Highlights</name>
-    <version>0.2.1</version>
+    <version>0.3.0</version>
     <vendor url="https://github.com/AnthonyFVKT">Anton Shubin</vendor>
 
     <idea-version since-build="241"/>
 
     <description><![CDATA[
-        Animated highlighting for problems: instead of a static underline, the
-        problematic line slowly "breathes" with a translucent background, and a
-        newly appeared problem flashes a few times before settling into the pulse.
+        Animated highlighting for problems: the problematic line slowly "breathes"
+        with a translucent background. A newly appeared problem fades in with a
+        short flash before settling into the pulse.
         <br/><br/>
         Different colors per severity: errors are red, warnings are yellow, weak
         warnings are dark yellow. An optional colored frame around the editor shows
         the worst problem in the current file.
+        <br/><br/>
+        The shortcuts for "next error" and "next warning" are configurable on the
+        plugin settings page (Shift+Alt+E and Shift+Alt+W by default). Press
+        <b>Alt+Enter</b> on a pulsing problem to add it to the ignore list.
+        <br/><br/>
+        Only the focused editor is scanned and animated; background tabs, unfocused
+        splits and the IDE while another app is active stay quiet.
         <br/><br/>
         <b>Error (red)</b><br/>
         <img src="https://raw.githubusercontent.com/AnthonyFVKT/Pulsing-Highlights/main/docs/error.gif"
@@ -31,6 +38,15 @@
     ]]></description>
 
     <change-notes><![CDATA[
+        Version 0.3.0
+        <ul>
+            <li>Configurable shortcuts for "next error" and "next warning" on the plugin settings page (Shift+Alt+E and Shift+Alt+W by default).</li>
+            <li>Ignore noisy problems from the editor: press Alt+Enter on a pulsing problem and choose "Pulsing Highlights: Ignore this problem". The ignore list is shown in the settings and can be cleared there.</li>
+            <li>Smooth 60 fps animation with an eased flash for new problems and a soft fade-out for fixed ones.</li>
+            <li>Only the focused editor is scanned and animated; background tabs and unfocused splits are paused.</li>
+            <li>Event-driven rescans instead of 200 ms polling: new problems start pulsing immediately and the first project load is handled correctly.</li>
+            <li>Optional colored frame around the editor, based on the worst problem in the file.</li>
+        </ul>
         Version 0.2.1
         <ul>
             <li>Fixed irregular flicker during the first second: the initial flash and the breathing pulse are now sequential phases and no longer overlap.</li>
@@ -56,5 +72,22 @@
                                  parentId="editor"/>
 
         <editorFactoryListener implementation="dev.anton.pulsing.PulsingInstaller"/>
+
+        <intentionAction>
+            <language/>
+            <className>dev.anton.pulsing.PulsingIgnoreProblemAction</className>
+        </intentionAction>
     </extensions>
+
+    <actions>
+        <action id="dev.anton.pulsing.nextError"
+                class="dev.anton.pulsing.PulsingNextErrorAction"
+                text="Pulsing: Next Error"
+                description="Jump to the next error in the current file and flash it"/>
+
+        <action id="dev.anton.pulsing.nextWarning"
+                class="dev.anton.pulsing.PulsingNextWarningAction"
+                text="Pulsing: Next Warning"
+                description="Jump to the next warning in the current file and flash it"/>
+    </actions>
 </idea-plugin>
